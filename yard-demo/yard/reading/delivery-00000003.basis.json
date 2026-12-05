@@ -1,0 +1,60 @@
+{
+  "schema": "clinic-relay.yard-basis.v1",
+  "delivery": 3,
+  "endpoint": "https://127.0.0.1:41501",
+  "recipientCredential": "327c506716b69d55e4c2dcfbda476ac8de75d98b3c07d78868ac9a22986cdcd0",
+  "request": "958b0a66e6bbcff11734cfe3de5a4562",
+  "route": "yard-review",
+  "revision": 1,
+  "purpose": "review",
+  "envelopeDigest": "8c4881ebfd01730bf9e99a706607f47d1ca8281827ef82088aaa09f4666ed30c",
+  "contentDigest": "6fe32f0d5e018ba95ca2a434e1132699361aeba032971ca1411a1c8156f8dd76",
+  "stagingPath": "/workspace/yard-demo/yard/staging/delivery-00000003.report",
+  "readingPath": "/workspace/yard-demo/yard/reading/delivery-00000003.report",
+  "network": {
+    "journalLease": "ee1d0ae68b7c8a768790f98f601b720a",
+    "journalReceipt": null,
+    "claimed": {
+      "id": 12,
+      "at": 1796489678458,
+      "action": "claimed",
+      "actor": "board",
+      "route": "yard-review",
+      "delivery": 3,
+      "facts": {
+        "lease": "ee1d0ae68b7c8a768790f98f601b720a",
+        "deadline": 1796489708458
+      }
+    },
+    "downloadAuthorized": {
+      "id": 13,
+      "at": 1796489678462,
+      "action": "download-authorized",
+      "actor": "board",
+      "route": "yard-review",
+      "delivery": 3,
+      "facts": {
+        "lease": "ee1d0ae68b7c8a768790f98f601b720a"
+      }
+    },
+    "receiptRecorded": null,
+    "withdrawal": null,
+    "currentRoute": {
+      "route": "yard-review",
+      "revision": 1,
+      "sender": "lab",
+      "recipient": "board",
+      "purpose": "review",
+      "sealingKey": "MCowBQYDK2VuAyEA5oVg/YZXhOSZrvM71Qq8di2f0GCZNXTWpQ3gVDHnoww=",
+      "sealingFingerprint": "2a5dad4123432854b98507d562fafcc59908f134173ea6b1f81c890588b567df",
+      "maxLifetimeMs": 120000,
+      "enabled": true
+    }
+  },
+  "attestation": {
+    "kind": "live-available",
+    "status": "available",
+    "evaluatedAt": 1796489678546
+  },
+  "handedAt": 1796489678546
+}

@@ -1,6 +1,7 @@
 import { createPrivateKey, randomBytes } from 'node:crypto';
 import { parseArgs } from 'node:util';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { connectSettings, exchange } from '../lib/channel/client.js';
 import { close, listen, newServer } from '../lib/channel/server.js';
 import { certificateFingerprint } from '../lib/control/trust.js';
@@ -9,6 +10,9 @@ import { createRelay } from '../lib/relay.js';
 import { parseCapsule, seal, unseal } from '../lib/sealed/capsule.js';
 import { collect } from '../lib/sealed/recipient.js';
 import { jsonFile, readLocal, saveNewFile } from '../lib/sealed/files.js';
+import { continueHandover } from '../lib/yard/handover.js';
+import { listHandedReports, readHandedReport } from '../lib/yard/reading.js';
+import { yardDispositions, yardStatus } from '../lib/yard/status.js';
 
 const string = { type: 'string' };
 
@@ -145,6 +149,7 @@ async function collectFile(args) {
   }, ['address', 'cert', 'key', 'ca', 'opening-key', 'journal', 'delivery', 'out']);
   const tls = tlsFiles(settings);
   connectSettings(settings.address, tls);
+  mkdirSync(dirname(settings.out), { recursive: true, mode: 0o700 });
   const result = await collect({
     address: settings.address, tls, journal: settings.journal, out: settings.out,
     delivery: decimal(settings.delivery, 'delivery', 1, Number.MAX_SAFE_INTEGER),
@@ -153,9 +158,87 @@ async function collectFile(args) {
   output(result);
 }
 
+async function handoverFile(args) {
+  const settings = options(args, {
+    address: string, ...tlsOptions, journal: string, yard: string, delivery: string,
+  }, ['address', 'cert', 'key', 'ca', 'journal', 'yard', 'delivery']);
+  mkdirSync(dirname(settings.journal), { recursive: true });
+  const tls = tlsFiles(settings);
+  connectSettings(settings.address, tls);
+  const result = await continueHandover({
+    address: settings.address, tls, journal: settings.journal, yard: settings.yard,
+    delivery: decimal(settings.delivery, 'delivery', 1, Number.MAX_SAFE_INTEGER),
+  });
+  output(result);
+  if (result.decision === 'blocked') {
+    process.exitCode = 2;
+  } else if (result.decision === 'waiting') {
+    process.exitCode = 3;
+  }
+}
+
+function readFile(args) {
+  const values = options(args, {
+    yard: string, journal: string, delivery: string, file: string, out: string,
+  }, ['yard']);
+  if (!values.delivery && !values.file) {
+    output(listHandedReports({ yard: values.yard, journal: values.journal }));
+    return;
+  }
+  const result = readHandedReport({
+    yard: values.yard,
+    journal: values.journal,
+    delivery: values.delivery
+      ? decimal(values.delivery, 'delivery', 1, Number.MAX_SAFE_INTEGER)
+      : undefined,
+    file: values.file,
+    out: values.out,
+  });
+  if (values.out) {
+    output({
+      opened: true,
+      out: result.out,
+      reused: result.reused,
+      delivery: result.basis.delivery,
+      report: result.reportPath,
+      contentDigest: result.basis.contentDigest,
+      handedAt: result.basis.handedAt,
+      attestation: result.basis.attestation,
+    });
+  } else {
+    process.stdout.write(result.bytes);
+  }
+}
+
+async function yardFile(args) {
+  const [operation, ...flags] = args;
+  if (operation === 'status') {
+    const values = options(flags, { journal: string, yard: string }, ['journal', 'yard']);
+    mkdirSync(dirname(values.journal), { recursive: true });
+    output(yardStatus({ journal: values.journal, yard: values.yard }));
+    return;
+  }
+  if (operation === 'dispositions') {
+    const values = options(flags, {
+      journal: string, yard: string, address: string, ...tlsOptions,
+    }, ['journal', 'yard']);
+    mkdirSync(dirname(values.journal), { recursive: true });
+    const tls = values.address ? tlsFiles(values) : undefined;
+    if (tls) {
+      connectSettings(values.address, tls);
+    }
+    output(await yardDispositions({
+      journal: values.journal, yard: values.yard, address: values.address, tls,
+    }));
+    return;
+  }
+  throw new Error('Use yard status or yard dispositions');
+}
+
 const commands = {
   collect: collectFile,
   serve, admin, call, seal: sealFile, open: openFile,
+  handover: handoverFile, read: readFile, yard: yardFile,
   fingerprint(args) {
     const { cert } = options(args, { cert: string }, ['cert']);
     output({ fingerprint: certificateFingerprint(readFileSync(cert)) });
@@ -165,7 +248,7 @@ const commands = {
 try {
   const [command, ...args] = process.argv.slice(2);
   if (command === undefined || command === '--help') {
-    process.stdout.write('clinic-relay serve | admin | call | seal | collect | open | fingerprint\n');
+    process.stdout.write('clinic-relay serve | admin | call | seal | collect | open | handover | read | yard | fingerprint\n');
   } else if (Object.hasOwn(commands, command)) {
     await commands[command](args);
   } else {
